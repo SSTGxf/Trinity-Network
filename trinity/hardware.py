@@ -1,0 +1,61 @@
+"""Measured inventory. Unsupported readings are null, not invented."""
+import json
+import os
+import platform
+import shutil
+import subprocess
+import socket
+
+def run(args,timeout=8):
+    try:
+        return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace", timeout=timeout, check=True).stdout.strip()
+    except (OSError,subprocess.SubprocessError): return None
+
+def ps_json(script):
+    result=run(["powershell.exe","-NoProfile","-NonInteractive","-Command",script])
+    try: return json.loads(result) if result else None
+    except ValueError: return None
+
+def inventory():
+    info={"hostname":socket.gethostname(),"os":platform.platform(),"cpu":platform.processor() or platform.machine(),"logical_cpus":os.cpu_count(),"physical_cores":None,"ram_bytes":None,"gpus":[]}
+    if os.name=="nt":
+        w=ps_json("$p=@(Get-CimInstance Win32_Processor); $c=Get-CimInstance Win32_ComputerSystem; $g=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,PNPDeviceID); @{cpu=($p.Name -join '; '); cores=($p | Measure-Object NumberOfCores -Sum).Sum; ram=$c.TotalPhysicalMemory; gpu=$g} | ConvertTo-Json -Compress -Depth 4")
+        if isinstance(w,dict):
+            info.update(cpu=w.get("cpu") or info["cpu"],physical_cores=w.get("cores"),ram_bytes=w.get("ram"))
+            info["gpus"]=[{"name":g.get("Name"),"driver":g.get("DriverVersion"),"device_id":g.get("PNPDeviceID"),"vram_bytes":None} for g in (w.get("gpu") or []) if isinstance(g,dict)]
+    else:
+        try:
+            rows=open("/proc/cpuinfo",encoding="utf-8").read().splitlines()
+            info["cpu"]=next((r.split(":",1)[1].strip() for r in rows if r.startswith("model name")),info["cpu"])
+            mem=open("/proc/meminfo",encoding="utf-8").read().splitlines()
+            info["ram_bytes"]=int(next(r.split()[1] for r in mem if r.startswith("MemTotal:")))*1024
+        except (OSError,StopIteration,ValueError): pass
+    nvidia=run(["nvidia-smi","--query-gpu=name,memory.total,driver_version","--format=csv,noheader,nounits"])
+    if nvidia:
+        for row in nvidia.splitlines():
+            parts=[x.strip() for x in row.split(",")]
+            if len(parts)!=3: continue
+            name,mem,driver=parts
+            try: vram=int(mem)*1024*1024
+            except ValueError: vram=None
+            match=next((g for g in info["gpus"] if g["name"] and name.lower() in g["name"].lower()),None)
+            if match: match.update(vram_bytes=vram,driver=driver)
+            else: info["gpus"].append({"name":name,"vram_bytes":vram,"driver":driver})
+    return info
+
+def telemetry():
+    tel={"cpu_percent":None,"memory_percent":None,"gpus":[]}
+    if os.name=="nt":
+        w=ps_json("$p=Get-CimInstance Win32_Processor; $o=Get-CimInstance Win32_OperatingSystem; @{cpu=($p | Measure-Object LoadPercentage -Average).Average; mem=100*(1-$o.FreePhysicalMemory/$o.TotalVisibleMemorySize)} | ConvertTo-Json -Compress")
+        if isinstance(w,dict): tel.update(cpu_percent=w.get("cpu"),memory_percent=w.get("mem"))
+    nvidia=run(["nvidia-smi","--query-gpu=name,utilization.gpu,temperature.gpu,clocks.gr,memory.used","--format=csv,noheader,nounits"],timeout=5)
+    if nvidia:
+        for row in nvidia.splitlines():
+            fields=[x.strip() for x in row.split(",")]
+            if len(fields)!=5: continue
+            values=[]
+            for v in fields[1:]:
+                try: values.append(float(v))
+                except ValueError: values.append(None)
+            tel["gpus"].append(dict(zip(("name","utilization","temperature_c","clock_mhz","memory_used_mib"),[fields[0],*values])))
+    return tel

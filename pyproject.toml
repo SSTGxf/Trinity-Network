@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "trinity-network"
+version = "0.1.0"
+description = "Local-first heterogeneous PC test lab"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.scripts]
+trinity = "trinity.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["trinity*"]
+
+[tool.setuptools.package-data]
+trinity = ["web/*"]

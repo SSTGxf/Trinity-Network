@@ -1,96 +1,138 @@
 # TRINITY NETWORK
 
 <p align="center">
-  <img src="https://img.shields.io/badge/STATUS-EARLY%20DEVELOPMENT-17b8a6?style=for-the-badge" alt="Early development" />
-  <img src="https://img.shields.io/badge/NODES-3%20PLANNED-64748b?style=for-the-badge" alt="Three planned nodes" />
-  <img src="https://img.shields.io/badge/PLATFORM-WINDOWS-2563eb?style=for-the-badge" alt="Windows" />
-  <img src="https://img.shields.io/badge/BUDGET-%240-22c55e?style=for-the-badge" alt="No paid services required" />
+  <strong>THREE MACHINES. ONE CONTROL PLANE.</strong><br>
+  Local-first distributed development, hardware validation, AI experiments and gaming research.
 </p>
 
 <p align="center">
-  <strong>Three machines. One control plane.</strong><br>
-  A planned local-first orchestration platform for gaming experiments, heterogeneous GPU compute, AI training jobs and automated hardware testing.
+  <img src="https://img.shields.io/badge/VERSION-0.1.0-19b8a8?style=for-the-badge" alt="v0.1.0" />
+  <img src="https://img.shields.io/badge/STATUS-FOUNDATION%20PREVIEW-475569?style=for-the-badge" alt="Foundation preview" />
+  <img src="https://img.shields.io/badge/RUNTIME-PYTHON%203.10%2B-2563eb?style=for-the-badge" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/TRANSPORT-TLS%20%2B%20PINNING-0d9488?style=for-the-badge" alt="Pinned TLS" />
 </p>
 
 > [!IMPORTANT]
-> **Project status:** Trinity Network is currently a design and implementation starting point. The architecture below describes planned features—not verified running software, discovered devices or achieved FPS improvements.
+> **v0.1.0 foundation preview:** This is working source, not a production release. The scheduler, worker processes, TLS relay, artifact transport and MCP adapter are implemented and locally tested. Your physical Windows PCs, actual Ethernet link, GPU compatibility and external MCP clients have not been validated. This does not combine hardware into one GPU or improve existing game FPS automatically.
 
 ## The lab
 
-| Node | CPU | GPU | Proposed role |
+| Node | CPU | GPU | Intended role |
 | :--- | :--- | :--- | :--- |
-| **TRINITY-01 · Host** | AMD Ryzen 7 3800X | Radeon RX 5700 XT · 8 GB | Gaming, dashboard, orchestration, AMD compute |
-| **TRINITY-02 · Gateway** | Intel Core i7-7700HQ | GeForce GTX 1060 · 3 GB | Remote-access entry point, CUDA workloads, forwarding |
-| **TRINITY-03 · Worker** | Intel Core i7-4790 | GeForce GTX 570 · 1.25 GB | Legacy CUDA, CPU experiments, hardware validation |
-
-### Physical / access topology
+| **Host** | Ryzen 7 3800X | RX 5700 XT · 8 GB | Gaming, orchestration, AMD compute |
+| **Gateway** | Core i7-7700HQ | GTX 1060 · 3 GB | CUDA, remote access, forwarding |
+| **Worker** | Core i7-4790 | GTX 570 · 1.25 GB | Legacy CUDA, Ferrox validation, CPU jobs |
 
 ```mermaid
 flowchart TB
-    A["TRINITY-01 • Ryzen 7 3800X / RX 5700 XT"]
-    B["TRINITY-02 • i7-7700HQ / GTX 1060 3GB"]
-    C["TRINITY-03 • i7-4790 / GTX 570"]
-    A <-->|"RDP management access • existing network"| B
-    B <-->|"Direct Ethernet data transfer"| C
-    A -.->|"Direct reachability to be measured"| C
+    AI["Claude / Codex · local MCP client"] --> MCP["Trinity MCP · stdio"]
+    MCP --> HOST["Ryzen host · SQLite scheduler + dashboard"]
+    HOST --> LOCAL["Local worker · RX 5700 XT"]
+    GATEWAY["Laptop worker · GTX 1060"] -->|"Pinned TLS polling"| HOST
+    LEGACY["Desktop worker · GTX 570"] -->|"Direct Ethernet · pinned TLS"| RELAY["Laptop · fixed TCP relay"]
+    RELAY -->|"TLS remains end-to-end"| HOST
 ```
 
-**Known setup:** The host connects to the laptop via RDP. The laptop and i7-4790 desktop have a direct Ethernet data-transfer link. Network addressing, link speeds, latency and whether the host can route directly to the worker have **not** been measured yet.
+Your existing RDP connection is for management. Trinity's workers initiate their own authenticated connections. The relay forwards only to the configured host; it does not terminate TLS or act as a general proxy.
 
-## Mission
+## Trinity Control
 
-Trinity should let an authorized developer or AI coding agent submit a job once, run it on a compatible machine, monitor its status, and retrieve structured results. Think of a small distributed test lab—not a magic way to merge three GPUs into one.
+A desktop-first dark control panel, served by the runtime at **http://127.0.0.1:8765**. Six views: cluster overview, individual nodes, job orchestration, network diagnostics, local AI access, and audit log.
 
-### Planned modules
+- Live heartbeats with online/offline state; configured hardware is separate from observed inventory.
+- Queue and cancel locally approved tests; view results and captured stdout/stderr.
+- Upload an artifact in verified 256 KiB chunks, attach it to a job, and verify it on the destination.
+- Measure end-to-end request latency and application payload download throughput.
+- CPU and memory usage through Windows CIM; NVIDIA GPU telemetry where `nvidia-smi` supports it. Unavailable readings show —, not mock values.
 
-| Module | Purpose | Stage |
-| :--- | :--- | :--- |
-| **Control** | Local Windows dashboard for node health, jobs and logs | Planned |
-| **Agent** | Lightweight worker daemon on each machine | Planned |
-| **Fabric** | Authenticated network transport and file transfer | Planned |
-| **Scheduler** | Assign jobs by CPU/GPU capabilities and measured transfer cost | Planned |
-| **Telemetry** | Record utilization, thermals, throughput and execution results | Planned |
-| **MCP Gateway** | Restricted tools for Claude, Codex and other approved clients | Planned |
-| **Bench Lab** | Reproducible compute and gaming benchmark runs | Planned |
+The interface is implemented in HTML/CSS/JavaScript, not a screenshot or static concept. Browser rendering could not be verified in the build environment; HTML serving and JavaScript state tests are included.
 
-## Proposed dashboard
+## Start in under five minutes (local simulation)
 
-A dark, desktop-first **Trinity Control** dashboard with restrained teal highlights:
+Requires Python **3.10+**. No third-party Python packages or paid services are needed for runtime or tests. Windows PowerShell examples assume you are in the cloned repository root.
 
-- **Overview:** Three node cards, actual connection status, last heartbeat and recent activity.
-- **Topology:** Visual links with measured latency, bandwidth and route information.
-- **Jobs:** Queue, assign, cancel, retry and compare reproducible runs.
-- **Hardware:** CPU, GPU, RAM, VRAM, temperatures and per-node capabilities.
-- **Experiments:** Compare isolated Sinclair training runs, Zero kernels and Catalyst candidates.
-- **Logs:** Searchable execution logs, exit codes and downloadable result bundles.
+```powershell
+git clone https://github.com/SSTGxf/Trinity-Network.git
+cd Trinity-Network
+py -3 -m trinity init trinity-config --loopback
+```
 
-**Design rules:** Never paint an offline device green; don't substitute mock telemetry for real values; clearly distinguish simulated results, offline validation and physical hardware test results.
+Open four terminal windows in the same directory:
 
-## Milestones
+```powershell
+# Terminal 1
+py -3 -m trinity host --config trinity-config/host.json
+# Terminal 2
+py -3 -m trinity worker --config trinity-config/host-worker.json
+# Terminal 3
+py -3 -m trinity worker --config trinity-config/gateway-worker.json
+# Terminal 4
+py -3 -m trinity worker --config trinity-config/worker-worker.json
+```
 
-- [ ] **v0.1 — Foundation:** Node agent, authenticated handshake, basic system inventory, heartbeat and remote command allowlist.
-- [ ] **v0.2 — Fabric:** Chunked transfers, checksum validation, reconnects and per-link bandwidth/latency benchmarking.
-- [ ] **v0.3 — Control:** Functional Windows dashboard, job queue, logs and live status.
-- [ ] **v0.4 — Agent tools:** Scoped MCP operations for deploy, start, stop, inspect and collect; audit log and confirmation for risky actions.
-- [ ] **v0.5 — Compute lab:** Repeatable CPU, CUDA and AMD compute experiments, baseline comparisons and hardware-specific scheduling.
-- [ ] **v1.0 — Supported gaming experiments:** Measured asynchronous offloading in instrumented applications where it actually improves throughput.
+Or run `./scripts/demo.ps1` to generate a fresh local configuration and launch all four processes. Use `python` rather than `py -3` on systems without the Windows launcher.
 
-## Security model
+Open **http://127.0.0.1:8765**, paste the operator token from your private `trinity-config/control.json`, and queue a CPU benchmark. The loopback banner identifies the three processes as a local simulation, not three tested physical computers.
 
-Trinity is intended for a **trusted local network**, but still requires explicit authentication. Default-bind agents to the private LAN, use per-node credentials, allowlist commands and working directories, cap resource usage, and record an audit trail. Never expose RDP or job execution services directly to the public internet. A remote agent must not execute arbitrary shell commands without explicit authorization and suitable safeguards.
+## Deploy across three PCs
 
-## Performance reality
+Read [the Windows LAN setup guide](docs/LAN-SETUP.md) before deploying. It covers the laptop relay, firewall rules, certificate pinning, pre-approved job profiles, and MCP configuration. Generate a separate LAN config; do not reuse the loopback directory.
 
-- The three GPUs' VRAM is **distributed**, not a shared 12.25 GB allocation.
-- Compute performance cannot simply be added to predict game FPS.
-- Ethernet and Wi-Fi latency can overwhelm frame-by-frame GPU offloading.
-- The best early workloads are independent training trials, build/test tasks, asset processing and asynchronous compute experiments.
-- GTX 570 Fermi support requires legacy tooling and dedicated compatibility testing; modern CUDA stacks do not automatically support it.
+## Command line
 
-## Related experiments
+```powershell
+py -3 -m trinity nodes --config trinity-config/control.json
+py -3 -m trinity submit --config trinity-config/control.json gateway cpu_benchmark
+py -3 -m trinity jobs --config trinity-config/control.json
+py -3 -m trinity result --config trinity-config/control.json JOB_ID
+py -3 -m trinity cancel --config trinity-config/control.json JOB_ID
+py -3 -m trinity upload --config trinity-config/control.json .\build.zip
+py -3 -m trinity submit --config trinity-config/control.json worker artifact_verify --artifact SHA256
+```
 
-[Zero](https://github.com/SSTGxf) · [Catalyst](https://github.com/SSTGxf/Catalyst) · [BioCompute-RDNA](https://github.com/SSTGxf/BioCompute-RDNA) · [BioLLM](https://github.com/SSTGxf/BioLLM) · [Ferrox GTX 570](https://github.com/SSTGxf/GTX-570-Driver)
+Built-in profiles: `inventory`, `cpu_benchmark` (single-thread SHA-256), `network_benchmark`, `artifact_verify`. Custom jobs require a machine owner's local approval of a fixed executable and fixed arguments. Uploaded files are stored as inert `artifact.bin` and never executed automatically.
+
+### MCP tools
+
+| Tool | Purpose |
+| :--- | :--- |
+| `list_nodes`, `get_hardware`, `get_telemetry` | Inspect actual worker state |
+| `deploy_build` | Upload a pre-staged file from the operator's staging directory |
+| `run_job`, `run_parallel` | Queue locally approved jobs |
+| `list_jobs`, `get_results`, `stop_job` | Inspect, collect and cancel |
+| `benchmark_network`, `audit_logs` | Diagnostics and audit history |
+
+```powershell
+py -3 -m trinity mcp --config trinity-config/control.json
+```
+
+This starts a standard local stdio adapter, not a public MCP endpoint. A compatible locally connected coding agent must explicitly configure and authorize it. ChatGPT web or Claude web does not automatically gain access.
+
+## Validation
+
+```powershell
+py -3 -m unittest discover -s tests -v
+node --test tests/ui.test.js
+```
+
+The integration suite exercises authenticated HTTP, pinned TLS through a fixed relay, simultaneous jobs on three separate worker processes, checksum-verified upload/download, rejection of invalid operations, cancellation and job recovery. All run on a single isolated test machine; see [validation log](docs/VALIDATION.md) for scope and limitations.
+
+## Roadmap
+
+| Stage | Scope |
+| :--- | :--- |
+| **0.1 · Foundation preview** | Local scheduler, worker, relay, dashboard, file staging, MCP adapter, diagnostics |
+| **0.2 · Hardware validation** | Test actual Windows LAN, driver telemetry, real node performance, service management and packaging |
+| **0.3 · Bench lab** | Catalyst experiments, Zero kernels, BioCompute and independent Sinclair training jobs |
+| **0.5 · Advanced scheduling** | Capability-aware queues, resumable persistent downloads, stronger workload isolation |
+| **1.0 · Gaming research** | Measure asynchronous offload in supported instrumented applications |
+
+The initial runtime uses dependency-free Python and a browser-based dashboard to lower installation friction. The proposed Rust/Tauri native executable is a longer-term option, not an implemented component.
+
+## Related projects
+
+[BioCompute-RDNA](https://github.com/SSTGxf/BioCompute-RDNA) · [BioLLM](https://github.com/SSTGxf/BioLLM) · [Catalyst](https://github.com/SSTGxf/Catalyst) · [Ferrox GTX 570](https://github.com/SSTGxf/GTX-570-Driver)
 
 ---
 
-<p align="center"><sub>TRINITY NETWORK · Designed for real measurements, reproducible experiments and hardware that still has work to do.</sub></p>
+<p align="center"><sub>TRINITY NETWORK · Real measurements. Reproducible experiments. Hardware that still has work to do.</sub></p>

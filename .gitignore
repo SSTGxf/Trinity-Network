@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+trinity-config/
+trinity-runs-*/
+*.sqlite3*
+*.pem
+*.key
+*-worker.json
+host.json
+control.json
+gateway-relay.json
+dist/
+build/
+*.egg-info/
+
+trinity-config*/
