@@ -47,32 +47,29 @@ A desktop-first dark control panel, served by the runtime at **http://127.0.0.1:
 
 The interface is implemented in HTML/CSS/JavaScript, not a screenshot or static concept. Browser rendering could not be verified in the build environment; HTML serving and JavaScript state tests are included.
 
-## Start in under five minutes (local simulation)
+## Start from a fresh Windows clone
 
-Requires Python **3.10+**. No third-party Python packages or paid services are needed for runtime or tests. Windows PowerShell examples assume you are in the cloned repository root.
+Requires Python **3.10+** and Git. No third-party Python packages or PowerShell execution-policy changes are required. Open a normal PowerShell window:
 
 ```powershell
 git clone https://github.com/SSTGxf/Trinity-Network.git
 cd Trinity-Network
-py -3 -m trinity init trinity-config --loopback
+.\start.cmd
 ```
 
-Open four terminal windows in the same directory:
+The launcher creates a private loopback configuration, starts the host and three local worker processes, waits for **3/3 authenticated workers online**, then opens **http://127.0.0.1:8765**. Keep the terminal open; press Ctrl+C to stop the demo processes. Process logs are in `trinity-config/launcher-logs/`.
+
+To copy the operator token privately from another terminal in the repo, run:
 
 ```powershell
-# Terminal 1
-py -3 -m trinity host --config trinity-config/host.json
-# Terminal 2
-py -3 -m trinity worker --config trinity-config/host-worker.json
-# Terminal 3
-py -3 -m trinity worker --config trinity-config/gateway-worker.json
-# Terminal 4
-py -3 -m trinity worker --config trinity-config/worker-worker.json
+(Get-Content .\trinity-config\control.json -Raw | ConvertFrom-Json).admin_token | Set-Clipboard
 ```
 
-Or run `./scripts/demo.ps1` to generate a fresh local configuration and launch all four processes. Use `python` rather than `py -3` on systems without the Windows launcher.
+Paste into the dashboard login. Do not share the token or a screenshot containing it. The loopback banner identifies the three processes as a local simulation, not three tested physical computers.
 
-Open **http://127.0.0.1:8765**, paste the operator token from your private `trinity-config/control.json`, and queue a CPU benchmark. The loopback banner identifies the three processes as a local simulation, not three tested physical computers.
+Alternatively run `py -3 -m trinity demo` (or `python -m trinity demo` on systems without the Windows launcher). No PowerShell script is necessary. If the original installation left an incomplete configuration, use `.\start.cmd --config-dir trinity-config-fresh` and use that directory's token instead. If a previous host is still running, stop it before starting another.
+
+To run an unattended launch self-check including one CPU benchmark on each simulated worker, use `.\start.cmd --check --config-dir trinity-config-check`. It starts the processes, waits for all three jobs to succeed, then shuts down.
 
 ## Deploy across three PCs
 

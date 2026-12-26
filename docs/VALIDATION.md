@@ -7,12 +7,14 @@
 
 | Check | Result |
 | --- | --- |
-| Python unit and integration suite | **14/14 passed** |
+| Python unit and integration suite | **15/15 passed** |
 | JavaScript state/render-function tests | **3/3 passed** |
 | Python compilation and JavaScript syntax | Passed |
 | Separate host and worker authentication; unauthorized request rejection | Passed |
 | Three independent worker subprocesses through direct TLS and a TCP relay | Passed |
 | Concurrent CPU benchmark jobs on three logical nodes | Passed |
+| One-command Python demo launcher; initial run and restart; three benchmark jobs per run | Passed |
+| Coordinator restart invalidates prior heartbeat status | Passed |
 | TLS pin mismatch rejected before credentials are transmitted | Passed |
 | Multi-chunk artifact upload/download and SHA-256 verification | Passed |
 | Wrong checksum rejected; different node cannot read another node's job artifact | Passed |
@@ -25,7 +27,7 @@ Reproduce: `python -m unittest discover -s tests -v` and `node --test tests/ui.t
 ## Still requires validation
 
 - Dashboard visual rendering and interactive browser QA. A browser smoke-test attempt was blocked because the isolated environment did not contain a working Chromium binary. No screenshot or visual certification is claimed.
-- Real Windows startup and PowerShell launchers; GitHub CI workflow is supplied for Windows and Linux but not counted as a passed CI run here.
+- Windows batch launcher execution on a physical Windows machine; the launch self-check passed on Linux and is configured for Windows CI, not counted as a passed Windows run here.
 - Real Ryzen, laptop and GTX 570 desktop registration and relay reachability.
 - Actual physical link speed, GPU clocks, VRAM, temperatures and load reporting on all three devices.
 - External Claude/Codex client configuration and interoperability; no live connection was made.

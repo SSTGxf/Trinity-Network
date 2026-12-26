@@ -106,6 +106,14 @@ class Runtime(unittest.TestCase):
         self.admin.post("/api/artifacts/chunk",{"id":aid,"offset":0,"data":encode(b"wrong!!")})
         with self.assertRaises(TrinityError): self.admin.post("/api/artifacts/finish",{"id":aid})
         self.assertEqual(self.admin.post("/api/artifacts/begin",{"sha256":aid,"size":7,"name":"x"})["received"],0)
+    def test_coordinator_restart_requires_fresh_heartbeat(self):
+        self.beat("host")
+        self.assertTrue(next(n for n in self.store.nodes() if n["id"] == "host")["online"])
+        reopened=Store(self.root/"db",self.conf["nodes"])
+        try:
+            self.assertFalse(any(n["online"] for n in reopened.nodes()))
+        finally:
+            reopened.db.close()
     def test_recovery(self):
         self.beat("host")
         j=self.admin.post("/api/jobs",{"node":"host","profile":"inventory"})["id"]

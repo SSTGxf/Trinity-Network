@@ -52,6 +52,7 @@ from .common import upload_file as upload
 def main():
     p=argparse.ArgumentParser(prog="trinity"); p.add_argument("--version",action="version",version=__version__)
     sub=p.add_subparsers(dest="command",required=True)
+    q=sub.add_parser("demo",help="Start the host and all three local simulated workers"); q.add_argument("--config-dir",default="trinity-config"); q.add_argument("--timeout",type=int,default=90); q.add_argument("--no-browser",action="store_true"); q.add_argument("--check",action="store_true",help="Run a benchmark on each worker and exit")
     q=sub.add_parser("init"); q.add_argument("directory"); q.add_argument("--loopback",action="store_true"); q.add_argument("--host-ip"); q.add_argument("--gateway-ip")
     for name in ("host","worker","relay","mcp","nodes","jobs","logs","submit","result","cancel","upload"):
         q=sub.add_parser(name); q.add_argument("--config",required=True)
@@ -61,6 +62,9 @@ def main():
     args=p.parse_args()
     try:
         if args.command=="init": return init(args)
+        if args.command=="demo":
+            from .demo import launch
+            return launch(args)
         conf=read_json(args.config)
         if args.command=="host":
             from .host import serve

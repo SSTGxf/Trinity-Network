@@ -29,6 +29,8 @@ class Store:
                 valid_id(node)
                 self.db.execute("INSERT INTO nodes(id,label,role) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label,role=excluded.role", (node,conf["label"],conf["role"]))
             self.allowed = set(nodes)
+            # A new coordinator must observe fresh heartbeats, even after a quick restart.
+            self.db.execute("UPDATE nodes SET last_seen=0")
             self.db.execute("UPDATE jobs SET state='lost',finished=? WHERE state='running'", (time.time(),))
             self.audit("host", "startup", "Coordinator started; interrupted jobs are not replayed")
     def audit(self, actor, event, detail):
