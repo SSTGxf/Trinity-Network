@@ -6,14 +6,18 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-0.2.0-19b8a8?style=for-the-badge" alt="v0.2.0" />
+  <img src="https://img.shields.io/badge/VERSION-0.2.1-19b8a8?style=for-the-badge" alt="v0.2.1" />
   <img src="https://img.shields.io/badge/STATUS-FOUNDATION%20PREVIEW-475569?style=for-the-badge" alt="Foundation preview" />
   <img src="https://img.shields.io/badge/RUNTIME-PYTHON%203.10%2B-2563eb?style=for-the-badge" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/TRANSPORT-TLS%20%2B%20PINNING-0d9488?style=for-the-badge" alt="Pinned TLS" />
 </p>
 
 > [!IMPORTANT]
-> **v0.2.0 pairing preview:** This is working source, not a production release. The scheduler, worker processes, TLS relay, artifact transport and MCP adapter are implemented and locally tested. Your physical Windows PCs, actual Ethernet link, GPU compatibility and external MCP clients have not been validated. This does not combine hardware into one GPU or improve existing game FPS automatically.
+> **v0.2.1 pairing preview:** This is working source, not a production release. The scheduler, worker processes, TLS relay, artifact transport and MCP adapter are implemented and locally tested. Your physical Windows PCs, actual Ethernet link, GPU compatibility and external MCP clients have not been validated. This does not combine hardware into one GPU or improve existing game FPS automatically.
+
+## Upgrade to v0.2.1
+
+[Network discovery and upgrade instructions](docs/NETWORK.md) cover passive Private LAN discovery, paired device names and roles, TLS gateway fallback, route measurements and per-adapter GPU reporting. Keep your existing LAN configuration and saved agent identities. Use the [Windows build workflow](https://github.com/SSTGxf/Trinity-Network/actions/workflows/agent.yml) to check packaging status.
 
 ## The lab
 
@@ -37,7 +41,7 @@ Your existing RDP connection is for management. Trinity's workers initiate their
 
 ## Trinity Control
 
-A desktop-first dark control panel, served by the runtime at **http://127.0.0.1:8765**. Six views: cluster overview, individual nodes, job orchestration, network diagnostics, local AI access, and audit log.
+A desktop-first dark control panel, served by the runtime at **http://127.0.0.1:8765**. Views include cluster overview, individual nodes, Devices, Displays, job orchestration, network diagnostics, local AI access, and audit log.
 
 - Live heartbeats with online/offline state; configured hardware is separate from observed inventory.
 - Queue and cancel locally approved tests; view results and captured stdout/stderr.

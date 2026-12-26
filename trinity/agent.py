@@ -61,7 +61,7 @@ def main(argv=None):
     import tkinter as tk
     from tkinter import ttk,messagebox
     path=state_path()
-    root=tk.Tk(); root.title("Trinity Agent • 0.2"); root.geometry("690x540"); root.minsize(620,510)
+    root=tk.Tk(); root.title("Trinity Agent • 0.2.1"); root.geometry("690x540"); root.minsize(620,510)
     root.configure(bg="#091018")
     style=ttk.Style(root); style.theme_use("clam")
     style.configure("TFrame",background="#101c28")
@@ -113,6 +113,8 @@ def main(argv=None):
                 if route: conf["endpoint"]=private_endpoint(route)
             else:
                 conf=pair_device(path,invite,name,route or None)
+            if path.exists() and conf.get("role") and eth and conf["role"]!="Gateway":
+                raise TrinityError("Promote in Nodes, resume without Ethernet first to sync, then disconnect and set Ethernet.")
             if eth:
                 conf["relay"]=relay_config(conf,eth)
             elif conf.get("role")=="Gateway":
@@ -164,6 +166,13 @@ def main(argv=None):
             except Exception as exc:status.set("Invalid saved configuration: "+str(exc))
     def poll_status():
         if agent and busy:
+            if agent.connected and agent.role in ("Gateway","Worker") and agent.role!=agent.conf.get("role"):
+                agent.conf["role"]=agent.role
+                if agent.role=="Worker":
+                    agent.conf.pop("relay",None)
+                    bind.set("")
+                    if relay: disconnect()
+                save(path,agent.conf)
             age=__import__("time").monotonic()-agent.last_ok
             status.set(("Connected • " if agent.connected and age<15 else "Reconnecting • ")+agent.node)
         root.after(1500,poll_status)

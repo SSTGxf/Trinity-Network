@@ -64,7 +64,7 @@ def dispatch(client,message,staging=None):
     try:
         if method=="initialize":
             version=params.get("protocolVersion")
-            result={"protocolVersion":version if version in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25") else "2024-11-05","capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"trinity-network","version":"0.1.0"}}
+            result={"protocolVersion":version if version in ("2024-11-05","2025-03-26","2025-06-18","2025-11-25") else "2024-11-05","capabilities":{"tools":{"listChanged":False}},"serverInfo":{"name":"trinity-network","version":"0.2.1"}}
         elif method=="ping": result={}
         elif method=="tools/list": result={"tools":[{"name":n,"description":v[0],"inputSchema":v[1]} for n,v in TOOLS.items()]}
         elif method=="tools/call":

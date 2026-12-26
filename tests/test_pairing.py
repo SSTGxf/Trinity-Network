@@ -100,6 +100,20 @@ class PairingTests(unittest.TestCase):
             wait_for(lambda:any(n["id"]==conf["node"] and n["last_seen"]>previous for n in self.admin.get("/api/nodes")))
         finally:
             if proc.poll() is None:proc.terminate();proc.wait(timeout=10)
+    def test_role_and_invite_fallback(self):
+        from trinity.network import choose
+        self.pair.endpoint="https://127.0.0.1:1"
+        route=f"https://127.0.0.1:{self.worker.server_port}"
+        code=self.admin.post("/api/pair/invite",{"role":"Worker","relay":route})["code"]
+        conf=redeem(code,"Desktop")
+        self.assertEqual(choose(conf)[0],route)
+        self.admin.post("/api/pair/configure",{"node":conf["node"],"label":"Laptop","role":"Gateway"})
+        c=Client(route,conf["token"],conf["tls_pin"])
+        response=c.post("/v1/heartbeat",{"inventory":{},"telemetry":{},"profiles":[]})
+        self.assertEqual(response["role"],"Gateway")
+        self.assertTrue(any(n["label"]=="Laptop" for n in self.admin.get("/api/nodes")))
+        with self.assertRaises(TrinityError):
+            self.admin.post("/api/pair/configure",{"node":"host","label":"x","role":"Worker"})
     def test_loopback_demo_cannot_issue(self):
         self.assertFalse(Pairing(self.store,{"loopback_demo":True}).enabled)
         with self.assertRaises(TrinityError):Pairing(self.store,{"loopback_demo":True}).issue("Worker")

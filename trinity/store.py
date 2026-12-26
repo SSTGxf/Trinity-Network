@@ -16,6 +16,7 @@ class Store:
         self.artifacts = self.root / "artifacts"
         self.artifacts.mkdir(exist_ok=True)
         self.lock = threading.RLock()
+        self.observed={}
         self.db = sqlite3.connect(self.root / "trinity.sqlite3", check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.execute("PRAGMA journal_mode=WAL")
@@ -36,6 +37,20 @@ class Store:
             self.db.execute("UPDATE nodes SET last_seen=0")
             self.db.execute("UPDATE jobs SET state='lost',finished=? WHERE state='running'", (time.time(),))
             self.audit("host", "startup", "Coordinator started; interrupted jobs are not replayed")
+    def configure(self,node,label,role):
+        valid_id(node)
+        if role not in ("Gateway","Worker") or not isinstance(label,str) or not 1<=len(label.strip())<=80:
+            raise TrinityError("Invalid label or role")
+        with self.lock,self.db:
+            if node not in self.allowed or node in self.static_tokens:
+                raise TrinityError("Select a paired device")
+            for table in ("nodes","paired_nodes"):
+                self.db.execute(f"UPDATE {table} SET label=?,role=? WHERE id=?",(label.strip(),role,node))
+            self.audit("operator","device_updated",node+" "+role)
+            return {"role":role}
+    def role(self,node):
+        with self.lock:
+            return self.db.execute("SELECT role FROM nodes WHERE id=?",(node,)).fetchone()[0]
     def register(self,node,label,role,token):
         with self.lock,self.db:
             if len(self.allowed)>=64: raise TrinityError("Node limit reached")
@@ -80,6 +95,13 @@ class Store:
             old = self.db.execute("SELECT last_seen FROM nodes WHERE id=?", (node,)).fetchone()
             if time.time()-old["last_seen"]>STALE:
                 self.audit(node,"connected","Authenticated heartbeat")
+            lan=inv.get("lan")
+            if isinstance(lan,dict) and isinstance(lan.get("peers"),list):
+                current={p["mac"] for p in lan["peers"] if isinstance(p,dict) and isinstance(p.get("mac"),str) and p.get("state")=="Reachable"}
+                previous=self.observed.get(node,set())
+                for mac in current-previous: self.audit(node,"neighbor_reachable",mac)
+                for mac in previous-current: self.audit(node,"neighbor_unconfirmed",mac)
+                self.observed[node]=current
             self.db.execute("UPDATE nodes SET last_seen=?,inventory=?,telemetry=?,profiles=? WHERE id=?", (time.time(),json.dumps(inv),json.dumps(tel),json.dumps(profiles),node))
             active = data.get("active")
             if active:

@@ -107,7 +107,7 @@ def make_server(address, store, config, worker=False, tls=None, pairing=None):
             try:
                 d=self.body() if method=="POST" else {}
                 if worker:
-                    if method=="POST" and p=="/v1/heartbeat": result=store.heartbeat(actor,d)
+                    if method=="POST" and p=="/v1/heartbeat": result=dict(store.heartbeat(actor,d),role=store.role(actor))
                     elif method=="POST" and p=="/v1/recover": result=store.recover(actor)
                     elif method=="POST" and p=="/v1/claim": result=store.claim(actor)
                     elif method=="POST" and p=="/v1/finish": result=store.finish(actor,d)
@@ -119,10 +119,11 @@ def make_server(address, store, config, worker=False, tls=None, pairing=None):
                     if method=="GET" and p=="/api/status": result={"version":__version__,"loopback_demo":bool(config.get("loopback_demo")),"pairing_enabled":bool(pairing and pairing.enabled)}
                     elif method=="POST" and p=="/api/pair/invite":
                         if not pairing: raise TrinityError("Pairing unavailable")
-                        result=pairing.issue(d.get("role"))
+                        result=pairing.issue(d.get("role"),d.get("relay"))
                     elif method=="POST" and p=="/api/pair/clear":
                         if not pairing: raise TrinityError("Pairing unavailable")
                         result=pairing.clear()
+                    elif method=="POST" and p=="/api/pair/configure": result=store.configure(d.get("node"),d.get("label"),d.get("role"))
                     elif method=="POST" and p=="/api/pair/revoke": result=store.revoke(d.get("node"))
                     elif method=="GET" and p=="/api/nodes": result=store.nodes()
                     elif method=="GET" and p=="/api/jobs": result=store.jobs()

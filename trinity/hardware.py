@@ -48,6 +48,12 @@ def inventory():
             match=next((g for g in info["gpus"] if g["name"] and name.lower() in g["name"].lower()),None)
             if match: match.update(vram_bytes=vram,driver=driver)
             else: info["gpus"].append({"name":name,"vram_bytes":vram,"driver":driver})
+    if os.name=="nt":
+        cards=windows_adapters()
+        for gpu in info["gpus"]:
+            matches=[c for c in cards if c["name"]==gpu["name"]]
+            if len(matches)==1 and not gpu.get("vram_bytes"):
+                gpu["vram_bytes"]=matches[0].get("vram_bytes")
     return info
 
 def telemetry():
@@ -65,4 +71,31 @@ def telemetry():
                 try: values.append(float(v))
                 except ValueError: values.append(None)
             tel["gpus"].append(dict(zip(("name","utilization","temperature_c","clock_mhz","memory_used_mib"),[fields[0],*values])))
+    if os.name=="nt":
+        names={g["name"] for g in tel["gpus"]}
+        tel["gpus"].extend(g for g in windows_adapters() if g.get("name") not in names)
     return tel
+
+def windows_adapters():
+    # Match Windows performance counters to PCI inventory via adapter LUID.
+    script=r"""
+    $engines=Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine -ErrorAction SilentlyContinue
+    $mem=Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory -ErrorAction SilentlyContinue
+    $cards=foreach($d in Get-ChildItem 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}' -ErrorAction SilentlyContinue) {
+      $a=Get-ItemProperty $d.PSPath -ErrorAction SilentlyContinue
+      if(!$a.DriverDesc){continue}
+      $usage=$null
+      $used=$null
+      if($a.AdapterLuid -is [byte[]] -and $a.AdapterLuid.Length -eq 8){
+        $key='luid_0x{0:x8}_0x{1:x8}' -f [BitConverter]::ToUInt32($a.AdapterLuid,4),[BitConverter]::ToUInt32($a.AdapterLuid,0)
+        $loads=$engines | Where-Object {$_.Name -like "*$key*"} | Group-Object {$_.Name -replace '^pid_[0-9]+_',''} | ForEach-Object {($_.Group | Measure-Object UtilizationPercentage -Sum).Sum}
+        if($null -ne $loads){$usage=[Math]::Min(100.0,[double](($loads|Measure-Object -Maximum).Maximum))}
+        $m=$mem|Where-Object {$_.Name -like "*$key*"}|Select-Object -First 1
+        if($m){$used=$m.DedicatedUsage/1MB}
+      }
+      @{name=$a.DriverDesc; vram_bytes=$a.'HardwareInformation.qwMemorySize'; utilization=$usage; memory_used_mib=$used}
+    }
+    ConvertTo-Json -InputObject @($cards) -Compress
+    """
+    rows=ps_json(script)
+    return rows if isinstance(rows,list) else []

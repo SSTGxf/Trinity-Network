@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
     inputs:
       publish_preview:
-        description: Publish downloadable v0.2.0 prerelease
+        description: Publish downloadable v0.2.1 prerelease
         type: boolean
         default: false
 permissions:
@@ -55,5 +55,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          if gh release view v0.2.0 >/dev/null 2>&1; then echo "Preview already published"; exit 0; fi
-          gh release create v0.2.0 --target "$GITHUB_SHA" --prerelease --title "Trinity Network v0.2.0 preview" --notes "Windows agent preview; physical Windows LAN validation pending." dist/TrinityAgent.exe dist/TrinityAgent.sha256
+          if gh release view v0.2.1 >/dev/null 2>&1; then echo "Preview already published"; exit 0; fi
+          gh release create v0.2.1 --target "$GITHUB_SHA" --prerelease --title "Trinity Network v0.2.1 preview" --notes "Windows agent preview; physical Windows LAN validation pending." dist/TrinityAgent.exe dist/TrinityAgent.sha256

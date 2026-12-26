@@ -80,10 +80,31 @@ class Worker:
         self.stop=threading.Event()
         self.last_ok=time.monotonic()
         self.connected=False
+        self.lan={}
+        self.role=conf.get("role")
+    def network_loop(self):
+        from .network import snapshot,choose
+        next_probe=0
+        while not self.stop.is_set():
+            try:
+                scan=snapshot()
+                if scan is not None: self.lan.update(scan)
+                else: self.lan.update(local=[],peers=[],sampled=0)
+                if self.conf.get("tls_pin") and (time.monotonic()>=next_probe or not self.connected):
+                    url,paths=choose(self.conf)
+                    self.lan["paths"]=paths
+                    if url:
+                        self.client=Client(url,self.conf["token"],self.conf["tls_pin"])
+                        self.lan["active"]=url
+                    else: self.lan.pop("active",None)
+                    next_probe=time.monotonic()+120
+            except Exception as exc: print("Network inventory:",exc)
+            self.stop.wait(10)
     def beat(self):
         with self.lock: active=self.active
-        data=self.client.post("/v1/heartbeat",{"inventory":self.inventory,"telemetry":self.tel,"profiles":[*BUILTINS,*self.custom],"active":active})
+        data=self.client.post("/v1/heartbeat",{"inventory":dict(self.inventory,lan=dict(self.lan),relay=self.conf.get("relay")),"telemetry":self.tel,"profiles":[*BUILTINS,*self.custom],"active":active})
         self.last_ok=time.monotonic()
+        self.role=data.get("role",self.role)
         self.connected=True
         with self.lock:
             if data["cancel"] and self.active==active: self.cancel.set()
@@ -91,6 +112,7 @@ class Worker:
         while not self.stop.is_set():
             try: self.beat()
             except Exception as exc:
+                self.connected=False
                 print(f"Heartbeat: {exc}",flush=True)
                 if time.monotonic()-self.last_ok>25: self.cancel.set()
             self.stop.wait(3)
@@ -125,7 +147,7 @@ class Worker:
             if self.cancel.is_set(): raise TrinityError("Cancelled")
             data=decode(self.client.get("/v1/probe")["data"]); transferred+=len(data)
         elapsed=time.perf_counter()-start
-        return {"median_request_ms":statistics.median(samples) if samples else None,"request_failures":failures,"requests":6,"download_mbps":round(transferred*8/elapsed/1e6,3),"bytes":transferred,"endpoint":self.conf["endpoint"],"measurement":"Authenticated HTTP(S) round trips and application payload; not ICMP packet loss or raw link rate"}
+        return {"median_request_ms":statistics.median(samples) if samples else None,"request_failures":failures,"requests":6,"download_mbps":round(transferred*8/elapsed/1e6,3),"bytes":transferred,"endpoint":self.lan.get("active",self.conf["endpoint"]),"measurement":"Authenticated HTTP(S) round trips and application payload; not ICMP packet loss or raw link rate"}
     def execute(self,job):
         folder=self.root/valid_id(job["id"])
         folder.mkdir(exist_ok=False)
@@ -153,7 +175,7 @@ class Worker:
         return {"id":job["id"],"state":state,"result":result}
     def run(self):
         print(f"Worker {self.node} connected via {self.conf['endpoint']} (awaiting heartbeat)",flush=True)
-        threads=[threading.Thread(target=self.heartbeat_loop,daemon=True),threading.Thread(target=self.telemetry_loop,daemon=True)]
+        threads=[threading.Thread(target=self.network_loop,daemon=True),threading.Thread(target=self.heartbeat_loop,daemon=True),threading.Thread(target=self.telemetry_loop,daemon=True)]
         for t in threads: t.start()
         try:
             # One live worker per credential. Recover interrupted jobs once at startup.

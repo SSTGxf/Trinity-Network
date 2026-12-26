@@ -40,3 +40,15 @@ test("monitor inventory and paired device labels render safely",()=>{
   const b=boot();b.eval('token="test";tab="displays";nodes=[{id:"device-1",label:"<script>",online:true,inventory:{monitors:[{name:"Monitor A",width:1920,height:1080,primary:true,x:0,y:0}]}}];render()');
   assert.ok(b.elements.get("content").innerHTML.includes("1920 × 1080"));assert.ok(!b.elements.get("content").innerHTML.includes("<script>"));
 });
+test("NVIDIA readings stay on the discrete GPU",()=>{
+ const b=boot();
+ const html=b.eval('gpuCards({gpus:[{name:"Intel HD 630"},{name:"GTX 1060"}]},{gpus:[{name:"GTX 1060",temperature_c:50}]},true)');
+ assert.ok(html.indexOf("50 °C")>html.indexOf("GTX 1060"));
+ assert.equal(html.split("50 °C").length,2);
+});
+test("private observations deduplicate MACs and suppress known IPs",()=>{
+ const b=boot();
+ const html=b.eval('nodes=[{label:"Host",online:true,inventory:{lan:{local:["10.0.0.1"],peers:[{mac:"a",ip:"10.0.0.1"},{mac:"b",ip:"10.0.0.2"},{mac:"b",ip:"10.0.0.2"}]}}}];devices()');
+ assert.ok(!html.includes("10.0.0.1"));
+ assert.equal(html.split("10.0.0.2").length,2);
+});

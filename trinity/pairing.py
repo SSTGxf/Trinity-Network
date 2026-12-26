@@ -36,8 +36,9 @@ def parse_invite(code):
         if not code.startswith("TRN2-") or len(code)>2048: raise ValueError
         raw=code[5:]
         p=json.loads(base64.urlsafe_b64decode(raw+"="*((-len(raw))%4)))
-        if not isinstance(p,dict) or set(p)!={"endpoint","pin","secret"}: raise ValueError
+        if not isinstance(p,dict) or set(p)-{"relay"}!={"endpoint","pin","secret"}: raise ValueError
         p["endpoint"]=private_endpoint(p["endpoint"])
+        if "relay" in p: p["relay"]=private_endpoint(p["relay"])
         valid_sha(p["pin"])
         if not isinstance(p["secret"],str) or len(p["secret"])<32 or len(p["secret"])>128: raise ValueError
         return p
@@ -47,10 +48,24 @@ def parse_invite(code):
 def redeem(code, label, endpoint=None):
     p=parse_invite(code)
     route=private_endpoint(endpoint) if endpoint else p["endpoint"]
+    if p.get("relay") and not endpoint:
+        # Probe the pinned certificate before sending the one-use secret.
+        import socket
+        u=urlsplit(route)
+        try:
+            ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+            ctx.check_hostname=False
+            ctx.verify_mode=ssl.CERT_NONE
+            with socket.create_connection((u.hostname,u.port),timeout=2) as sock:
+                with ctx.wrap_socket(sock,server_hostname=u.hostname) as tls:
+                    if not token_ok(hashlib.sha256(tls.getpeercert(True)).hexdigest(),p["pin"]):
+                        raise OSError("Unexpected certificate")
+        except OSError:
+            route=private_endpoint(p["relay"])
     client=Client(route,p["secret"],p["pin"],timeout=12)
     result=client.post("/v2/pair",{"label":label})
     return {"node":result["node"],"role":result["role"],"endpoint":route,"host_endpoint":p["endpoint"],
-            "token":result["token"],"tls_pin":p["pin"],"profiles":{}}
+            "fallback":p.get("relay"),"token":result["token"],"tls_pin":p["pin"],"profiles":{}}
 
 class Pairing:
     def __init__(self,store,config):
@@ -64,15 +79,16 @@ class Pairing:
     def prune(self):
         now=time.monotonic()
         self.invites={k:v for k,v in self.invites.items() if v[0]>now}
-    def issue(self,role):
+    def issue(self,role,relay=None):
         if not self.enabled: raise TrinityError("Pairing requires a TLS-enabled LAN host; see LAN setup.")
         if role not in ROLES: raise TrinityError("Choose Gateway or Worker")
         with self.lock:
             self.prune()
             if len(self.invites)>=16: raise TrinityError("Too many active invitations; wait or clear them.")
+            extra={"relay":private_endpoint(relay)} if relay and role=="Worker" else {}
             secret=secrets.token_urlsafe(32)
             self.invites[hashlib.sha256(secret.encode()).hexdigest()]=(time.monotonic()+600,role)
-            return {"code":encode_invite({"endpoint":self.endpoint,"pin":self.pin,"secret":secret}),"expires_in":600,"role":role}
+            return {"code":encode_invite({"endpoint":self.endpoint,"pin":self.pin,"secret":secret,**extra}),"expires_in":600,"role":role}
     def clear(self):
         with self.lock:
             self.invites.clear()

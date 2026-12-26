@@ -43,3 +43,7 @@ The logical nodes in the integration run executed on the same machine. Their job
 - Existing loopback demo: 3/3 workers and 3/3 CPU benchmarks passed.
 - LAN pairing-mode configuration generation with self-signed certificate succeeded in a loopback test.
 - Not verified here: Windows Tk GUI launch, actual PyInstaller executable build, sign-in startup, monitor enumeration on real Windows devices, physical routes/firewall, or external MCP clients. Windows CI builds and tests a standalone x64 agent and publishes a prerelease only after the Windows build succeeds.
+
+## v0.2.1 Linux workspace
+
+23 Python tests and 6 Node tests passed. The local demo completed three CPU jobs. Coverage includes filtered neighbor fixtures, duplicate MACs, discrete GPU attribution, direct path preference, simulated path failures, pinned TLS fallback enrollment and authenticated role sync. Physical Windows discovery, sensor readings, DHCP changes, actual bridge throughput and the packaged executable remain unverified.
