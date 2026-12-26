@@ -23,7 +23,7 @@ test("offline configured nodes do not invent telemetry; escape untrusted data",(
 test("all dashboard tabs render with empty live state",()=>{
   const b=boot();
   b.eval('token="test"; nodes=[]; jobs=[];logs=[]');
-  for(const tab of ["overview","nodes","jobs","network","ai","logs"]){
+  for(const tab of ["overview","nodes","jobs","network","ai","logs","displays"]){
     b.eval('tab='+JSON.stringify(tab)+';render()');
     assert.ok(b.elements.get("content").innerHTML.length>50);
   }
@@ -34,4 +34,9 @@ test("stale control connection suppresses previously online status",()=>{
   const html=b.elements.get("content").innerHTML;
   assert.ok(html.includes("unknown"));
   assert.ok(!html.includes("99%"));
+});
+
+test("monitor inventory and paired device labels render safely",()=>{
+  const b=boot();b.eval('token="test";tab="displays";nodes=[{id:"device-1",label:"<script>",online:true,inventory:{monitors:[{name:"Monitor A",width:1920,height:1080,primary:true,x:0,y:0}]}}];render()');
+  assert.ok(b.elements.get("content").innerHTML.includes("1920 × 1080"));assert.ok(!b.elements.get("content").innerHTML.includes("<script>"));
 });

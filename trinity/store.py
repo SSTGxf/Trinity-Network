@@ -1,11 +1,12 @@
 """Durable scheduler. All state transitions are serialized and audited."""
 import json
+import hashlib
 import sqlite3
 import threading
 import time
 import uuid
 from pathlib import Path
-from .common import CHUNK, MAX_ARTIFACT, MAX_OUTPUT, STALE, TrinityError, decode, digest, encode, integer, valid_id, valid_sha
+from .common import CHUNK, MAX_ARTIFACT, MAX_OUTPUT, STALE, TrinityError, token_ok, decode, digest, encode, integer, valid_id, valid_sha
 
 TERMINAL = ("succeeded", "failed", "cancelled", "lost")
 class Store:
@@ -20,6 +21,7 @@ class Store:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.executescript("""
         CREATE TABLE IF NOT EXISTS nodes(id TEXT PRIMARY KEY, label TEXT NOT NULL, role TEXT NOT NULL, last_seen REAL DEFAULT 0, inventory TEXT DEFAULT '{}', telemetry TEXT DEFAULT '{}', profiles TEXT DEFAULT '[]');
+        CREATE TABLE IF NOT EXISTS paired_nodes(id TEXT PRIMARY KEY, label TEXT NOT NULL, role TEXT NOT NULL, token TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS jobs(id TEXT PRIMARY KEY,node TEXT NOT NULL,profile TEXT NOT NULL,artifact TEXT,state TEXT NOT NULL,created REAL NOT NULL,started REAL,finished REAL,cancel INTEGER DEFAULT 0,result TEXT DEFAULT '{}');
         CREATE TABLE IF NOT EXISTS audit(id INTEGER PRIMARY KEY AUTOINCREMENT,timestamp REAL NOT NULL,actor TEXT NOT NULL,event TEXT NOT NULL,detail TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS artifacts(id TEXT PRIMARY KEY,name TEXT NOT NULL,size INTEGER NOT NULL,received INTEGER DEFAULT 0,complete INTEGER DEFAULT 0);
@@ -28,11 +30,36 @@ class Store:
             for node, conf in nodes.items():
                 valid_id(node)
                 self.db.execute("INSERT INTO nodes(id,label,role) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET label=excluded.label,role=excluded.role", (node,conf["label"],conf["role"]))
-            self.allowed = set(nodes)
+            self.static_tokens = {n:c["token"] for n,c in nodes.items()}
+            self.allowed = set(nodes) | {r["id"] for r in self.db.execute("SELECT id FROM paired_nodes")}
             # A new coordinator must observe fresh heartbeats, even after a quick restart.
             self.db.execute("UPDATE nodes SET last_seen=0")
             self.db.execute("UPDATE jobs SET state='lost',finished=? WHERE state='running'", (time.time(),))
             self.audit("host", "startup", "Coordinator started; interrupted jobs are not replayed")
+    def register(self,node,label,role,token):
+        with self.lock,self.db:
+            if len(self.allowed)>=64: raise TrinityError("Node limit reached")
+            self.db.execute("INSERT INTO paired_nodes VALUES(?,?,?,?)",(node,label,role,hashlib.sha256(token.encode()).hexdigest()))
+            self.db.execute("INSERT INTO nodes(id,label,role) VALUES(?,?,?)",(node,label,role))
+            self.allowed.add(node)
+            self.audit("operator","device_paired",node)
+    def authenticate(self,token):
+        with self.lock:
+            for node,secret in self.static_tokens.items():
+                if token_ok(secret,token): return node
+            for row in self.db.execute("SELECT id,token FROM paired_nodes"):
+                if token_ok(row["token"],hashlib.sha256(token.encode()).hexdigest()): return row["id"]
+        return None
+    def revoke(self,node):
+        valid_id(node)
+        with self.lock,self.db:
+            removed=self.db.execute("DELETE FROM paired_nodes WHERE id=?",(node,)).rowcount
+            if not removed: raise TrinityError("Only dynamically paired devices can be revoked")
+            self.allowed.discard(node)
+            self.db.execute("UPDATE nodes SET last_seen=0 WHERE id=?",(node,))
+            self.db.execute("UPDATE jobs SET state='lost',finished=? WHERE node=? AND state IN ('queued','running')",(time.time(),node))
+            self.audit("operator","device_revoked",node)
+            return {"revoked":node}
     def audit(self, actor, event, detail):
         self.db.execute("INSERT INTO audit(timestamp,actor,event,detail) VALUES(?,?,?,?)", (time.time(),actor,event,str(detail)[:1000]))
     def expire(self):
@@ -48,6 +75,7 @@ class Store:
             raise TrinityError("Inventory too large")
         profiles = [valid_id(p) for p in profiles]
         with self.lock, self.db:
+            if node not in self.allowed: raise TrinityError("Device revoked")
             self.expire()
             old = self.db.execute("SELECT last_seen FROM nodes WHERE id=?", (node,)).fetchone()
             if time.time()-old["last_seen"]>STALE:
@@ -67,6 +95,7 @@ class Store:
                 if n["id"] not in self.allowed: continue
                 for field in ("inventory","telemetry","profiles"):
                     n[field]=json.loads(n[field])
+                n["paired"]=n["id"] not in self.static_tokens
                 n["online"]=time.time()-n["last_seen"]<STALE
                 result.append(n)
             return result

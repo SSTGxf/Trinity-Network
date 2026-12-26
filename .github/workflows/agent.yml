@@ -1,0 +1,59 @@
+name: Build Windows agent
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: Publish downloadable v0.2.0 prerelease
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  agent:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Enable bundled OpenSSL
+        shell: pwsh
+        run: |
+          $dir = "$env:ProgramFiles\Git\usr\bin"
+          if (Test-Path "$dir\openssl.exe") { $dir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append }
+      - run: python -m unittest discover -s tests -v
+      - run: python -m pip install pyinstaller==6.12.0
+      - run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name TrinityAgent agent_entry.py
+      - name: Verify executable and hash
+        shell: pwsh
+        run: |
+          $p = Start-Process ./dist/TrinityAgent.exe -ArgumentList '--help' -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Agent executable smoke test failed" }
+          (Get-FileHash ./dist/TrinityAgent.exe -Algorithm SHA256).Hash.ToLower() + "  TrinityAgent.exe" | Set-Content ./dist/TrinityAgent.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TrinityAgent-Windows-x64
+          path: |
+            dist/TrinityAgent.exe
+            dist/TrinityAgent.sha256
+  release:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_preview)
+    needs: agent
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: TrinityAgent-Windows-x64
+          path: dist
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view v0.2.0 >/dev/null 2>&1; then echo "Preview already published"; exit 0; fi
+          gh release create v0.2.0 --target "$GITHUB_SHA" --prerelease --title "Trinity Network v0.2.0 preview" --notes "Windows agent preview; physical Windows LAN validation pending." dist/TrinityAgent.exe dist/TrinityAgent.sha256

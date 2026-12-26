@@ -6,14 +6,14 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/VERSION-0.1.0-19b8a8?style=for-the-badge" alt="v0.1.0" />
+  <img src="https://img.shields.io/badge/VERSION-0.2.0-19b8a8?style=for-the-badge" alt="v0.2.0" />
   <img src="https://img.shields.io/badge/STATUS-FOUNDATION%20PREVIEW-475569?style=for-the-badge" alt="Foundation preview" />
   <img src="https://img.shields.io/badge/RUNTIME-PYTHON%203.10%2B-2563eb?style=for-the-badge" alt="Python 3.10+" />
   <img src="https://img.shields.io/badge/TRANSPORT-TLS%20%2B%20PINNING-0d9488?style=for-the-badge" alt="Pinned TLS" />
 </p>
 
 > [!IMPORTANT]
-> **v0.1.0 foundation preview:** This is working source, not a production release. The scheduler, worker processes, TLS relay, artifact transport and MCP adapter are implemented and locally tested. Your physical Windows PCs, actual Ethernet link, GPU compatibility and external MCP clients have not been validated. This does not combine hardware into one GPU or improve existing game FPS automatically.
+> **v0.2.0 pairing preview:** This is working source, not a production release. The scheduler, worker processes, TLS relay, artifact transport and MCP adapter are implemented and locally tested. Your physical Windows PCs, actual Ethernet link, GPU compatibility and external MCP clients have not been validated. This does not combine hardware into one GPU or improve existing game FPS automatically.
 
 ## The lab
 
@@ -71,9 +71,25 @@ Alternatively run `py -3 -m trinity demo` (or `python -m trinity demo` on system
 
 To run an unattended launch self-check including one CPU benchmark on each simulated worker, use `.\start.cmd --check --config-dir trinity-config-check`. It starts the processes, waits for all three jobs to succeed, then shuts down.
 
-## Deploy across three PCs
+## v0.2: Pair physical devices
 
-Read [the Windows LAN setup guide](docs/LAN-SETUP.md) before deploying. It covers the laptop relay, firewall rules, certificate pinning, pre-approved job profiles, and MCP configuration. Generate a separate LAN config; do not reuse the loopback directory.
+Stop the loopback demo first. On your Ryzen host, run `ipconfig` to find its Wi-Fi IPv4 address. From the repository root, run:
+
+```powershell
+.\start-lan.cmd --host-ip YOUR_WIFI_IPV4
+```
+
+For example, replace the placeholder with your actual address (not the hostname or the laptop address). This creates a separate `trinity-config-lan` using a pinned TLS certificate, starts the host and its real local worker, then opens the dashboard. Git for Windows' bundled OpenSSL is detected when available. Copy the local operator token:
+
+```powershell
+(Get-Content .\trinity-config-lan\control.json -Raw | ConvertFrom-Json).admin_token | Set-Clipboard
+```
+
+**Add device** generates a single-use invitation that expires in ten minutes. On the laptop, download the Windows x64 agent from [Releases](https://github.com/SSTGxf/Trinity-Network/releases) after packaging succeeds, or obtain the artifact from [Windows build runs](https://github.com/SSTGxf/Trinity-Network/actions/workflows/agent.yml). The executable is built by Windows CI; availability depends on a successful workflow. Source fallback: clone the repo and run `py -3 -m trinity agent`. The agent needs no Python installation when using the standalone EXE.
+
+Choose **Gateway** for the laptop, paste the entire private invitation into the agent, and optionally enter its directly connected Ethernet IPv4 address in the gateway field. Then generate a **Worker** invitation for the legacy desktop and paste it into the agent there. If the desktop cannot reach the host directly, enter `https://LAPTOP_ETHERNET_IP:8766` in the route override. The relay forwards encrypted traffic to the fixed host; no TLS termination or general proxy.
+
+See [v0.2 pairing setup](docs/PAIRING.md) for firewall scope, recovery, optional sign-in startup and security. The older [manual LAN setup](docs/LAN-SETUP.md) remains supported.
 
 ## Command line
 

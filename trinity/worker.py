@@ -79,10 +79,12 @@ class Worker:
         self.cancel=threading.Event()
         self.stop=threading.Event()
         self.last_ok=time.monotonic()
+        self.connected=False
     def beat(self):
         with self.lock: active=self.active
         data=self.client.post("/v1/heartbeat",{"inventory":self.inventory,"telemetry":self.tel,"profiles":[*BUILTINS,*self.custom],"active":active})
         self.last_ok=time.monotonic()
+        self.connected=True
         with self.lock:
             if data["cancel"] and self.active==active: self.cancel.set()
     def heartbeat_loop(self):

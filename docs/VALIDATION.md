@@ -35,3 +35,11 @@ Reproduce: `python -m unittest discover -s tests -v` and `node --test tests/ui.t
 - GPU acceleration, distributed training and game performance (not implemented in this version).
 
 The logical nodes in the integration run executed on the same machine. Their jobs measure test-environment throughput, not the user's hardware.
+
+## v0.2 pairing preview — offline validation
+
+- Python suite: **20/20 passed** on Linux, including 5 new TLS enrollment tests (single use, expiry/clear, wrong pin, authorization, persistence, revoke, TLS relay, dynamically paired worker benchmark and saved-identity reconnect).
+- Dashboard JavaScript: **4/4 passed**, including per-monitor inventory and output escaping.
+- Existing loopback demo: 3/3 workers and 3/3 CPU benchmarks passed.
+- LAN pairing-mode configuration generation with self-signed certificate succeeded in a loopback test.
+- Not verified here: Windows Tk GUI launch, actual PyInstaller executable build, sign-in startup, monitor enumeration on real Windows devices, physical routes/firewall, or external MCP clients. Windows CI builds and tests a standalone x64 agent and publishes a prerelease only after the Windows build succeeds.

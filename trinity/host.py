@@ -10,6 +10,8 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from .common import CHUNK, MAX_BODY, TrinityError, encode, integer, loopback, token_ok, valid_id
 from .store import Store
+from .pairing import Pairing
+from . import __version__
 
 WEB = Path(__file__).parent / "web"
 class Server(ThreadingHTTPServer):
@@ -41,7 +43,7 @@ class Server(ThreadingHTTPServer):
         sock.settimeout(15)
         return sock,addr
 
-def make_server(address, store, config, worker=False, tls=None):
+def make_server(address, store, config, worker=False, tls=None, pairing=None):
     if not worker and not loopback(address[0]): raise TrinityError("Control must bind loopback")
     if worker and not loopback(address[0]) and not tls: raise TrinityError("TLS required for network workers")
     class Handler(BaseHTTPRequestHandler):
@@ -75,9 +77,7 @@ def make_server(address, store, config, worker=False, tls=None):
             if not header.startswith("Bearer "): return None
             actual=header[7:]
             if worker:
-                for node, conf in config["nodes"].items():
-                    if token_ok(conf["token"],actual): return node
-                return None
+                return store.authenticate(actual)
             return "operator" if token_ok(config["admin_token"],actual) else None
         def handle_api(self,method):
             route=urlsplit(self.path); p=route.path.rstrip("/") or "/"
@@ -93,6 +93,15 @@ def make_server(address, store, config, worker=False, tls=None):
                     filename={"/":"index.html","/app.js":"app.js","/style.css":"style.css"}[p]
                     kind={"/":"text/html; charset=utf-8","/app.js":"text/javascript; charset=utf-8","/style.css":"text/css; charset=utf-8"}[p]
                     self.reply(200,(WEB/filename).read_bytes(),kind); return
+            if worker and method=="POST" and p=="/v2/pair":
+                if not tls or not pairing or not pairing.enabled:
+                    self.reply(403,{"error":"Pairing requires LAN TLS"}); return
+                try:
+                    header=self.headers.get("Authorization","")
+                    if not header.startswith("Bearer "): raise TrinityError("Invitation required")
+                    self.reply(200,pairing.redeem(header[7:],self.body().get("label")))
+                except (TrinityError,ValueError,TypeError) as exc: self.reply(400,{"error":str(exc)})
+                return
             actor=self.auth()
             if actor is None: self.reply(401,{"error":"Unauthorized"}); return
             try:
@@ -107,7 +116,14 @@ def make_server(address, store, config, worker=False, tls=None):
                     elif method=="POST" and p=="/v1/artifact/read": result=store.artifact_read(actor,d.get("job"),d.get("offset"))
                     else: self.reply(404,{"error":"Unknown worker endpoint"}); return
                 else:
-                    if method=="GET" and p=="/api/status": result={"version":"0.1.0","loopback_demo":bool(config.get("loopback_demo"))}
+                    if method=="GET" and p=="/api/status": result={"version":__version__,"loopback_demo":bool(config.get("loopback_demo")),"pairing_enabled":bool(pairing and pairing.enabled)}
+                    elif method=="POST" and p=="/api/pair/invite":
+                        if not pairing: raise TrinityError("Pairing unavailable")
+                        result=pairing.issue(d.get("role"))
+                    elif method=="POST" and p=="/api/pair/clear":
+                        if not pairing: raise TrinityError("Pairing unavailable")
+                        result=pairing.clear()
+                    elif method=="POST" and p=="/api/pair/revoke": result=store.revoke(d.get("node"))
                     elif method=="GET" and p=="/api/nodes": result=store.nodes()
                     elif method=="GET" and p=="/api/jobs": result=store.jobs()
                     elif method=="GET" and p.startswith("/api/jobs/"): result=store.jobs(p.split("/")[-1])
@@ -139,9 +155,10 @@ def serve(config):
     if any(not isinstance(t,str) or len(t)<32 for t in tokens) or len(set(tokens))!=len(tokens):
         raise TrinityError("Generate distinct random credentials of at least 32 characters")
     store=Store(config["data_dir"],config["nodes"])
-    control=make_server(("127.0.0.1",config.get("control_port",8765)),store,config)
+    pairing=Pairing(store,config)
+    control=make_server(("127.0.0.1",config.get("control_port",8765)),store,config,pairing=pairing)
     try:
-        worker=make_server((config.get("worker_bind","127.0.0.1"),config.get("worker_port",8766)),store,config,True,config.get("tls"))
+        worker=make_server((config.get("worker_bind","127.0.0.1"),config.get("worker_port",8766)),store,config,True,config.get("tls"),pairing=pairing)
     except Exception:
         control.server_close(); raise
     thread=threading.Thread(target=worker.serve_forever,daemon=True)

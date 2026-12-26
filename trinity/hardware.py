@@ -8,7 +8,7 @@ import socket
 
 def run(args,timeout=8):
     try:
-        return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace", timeout=timeout, check=True).stdout.strip()
+        return subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, errors="replace", timeout=timeout, check=True, creationflags=subprocess.CREATE_NO_WINDOW if os.name=="nt" else 0).stdout.strip()
     except (OSError,subprocess.SubprocessError): return None
 
 def ps_json(script):
@@ -17,7 +17,7 @@ def ps_json(script):
     except ValueError: return None
 
 def inventory():
-    info={"hostname":socket.gethostname(),"os":platform.platform(),"cpu":platform.processor() or platform.machine(),"logical_cpus":os.cpu_count(),"physical_cores":None,"ram_bytes":None,"gpus":[]}
+    info={"hostname":socket.gethostname(),"os":platform.platform(),"cpu":platform.processor() or platform.machine(),"logical_cpus":os.cpu_count(),"physical_cores":None,"ram_bytes":None,"gpus":[],"monitors":None,"interfaces":None}
     if os.name=="nt":
         w=ps_json("$p=@(Get-CimInstance Win32_Processor); $c=Get-CimInstance Win32_ComputerSystem; $g=@(Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,PNPDeviceID); @{cpu=($p.Name -join '; '); cores=($p | Measure-Object NumberOfCores -Sum).Sum; ram=$c.TotalPhysicalMemory; gpu=$g} | ConvertTo-Json -Compress -Depth 4")
         if isinstance(w,dict):
@@ -30,6 +30,13 @@ def inventory():
             mem=open("/proc/meminfo",encoding="utf-8").read().splitlines()
             info["ram_bytes"]=int(next(r.split()[1] for r in mem if r.startswith("MemTotal:")))*1024
         except (OSError,StopIteration,ValueError): pass
+    if os.name=="nt":
+        displays=ps_json("Add-Type -AssemblyName System.Windows.Forms; @([System.Windows.Forms.Screen]::AllScreens | ForEach-Object { @{name=$_.DeviceName; primary=$_.Primary; width=$_.Bounds.Width; height=$_.Bounds.Height; x=$_.Bounds.X; y=$_.Bounds.Y} }) | ConvertTo-Json -Compress")
+        if isinstance(displays,dict): displays=[displays]
+        if isinstance(displays,list): info["monitors"]=displays
+        net=ps_json("@(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -ne '127.0.0.1'} | Select-Object InterfaceAlias,IPAddress,PrefixLength) | ConvertTo-Json -Compress")
+        if isinstance(net,dict): net=[net]
+        if isinstance(net,list): info["interfaces"]=net
     nvidia=run(["nvidia-smi","--query-gpu=name,memory.total,driver_version","--format=csv,noheader,nounits"])
     if nvidia:
         for row in nvidia.splitlines():
