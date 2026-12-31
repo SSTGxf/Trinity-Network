@@ -1,2 +1,2 @@
 """Trinity Network: local distributed test lab."""
-__version__ = "0.2.1"
+__version__ = "0.3.0"
