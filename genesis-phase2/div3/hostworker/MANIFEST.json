@@ -1,0 +1,24 @@
+{
+ "source": "~/workspace/genesis2027/Trinity-Network @ 72cb83bd01f52724673b2b2afa2416217a3432a9, trinity/ package + README + pyproject, unmodified",
+ "files": {
+  "README-Trinity-Network.md": "12f712ac998c19ce87f440dbfdd1fc834753c702788be08a0ebd8893aea1a5d2",
+  "pyproject.toml": "88b691b4c626f8729a8319ea45a1e72ebb7d2226b560cbbef48cdd06e05be230",
+  "trinity/__init__.py": "1b8915b41f5230d54eec565d3d24d2e9d3282e1384fb1720e21f826f13ebbadb",
+  "trinity/__main__.py": "dd0e34c344c0fe6a968207b36799d7d95d9112ec91b74b915e01c90b4d3b5de5",
+  "trinity/agent.py": "587a21490184434b5b103e9d2ad0bca712590eef9bc58b66be4725fa2ca2e47a",
+  "trinity/common.py": "4d4b73f37a5e7ccafc6625d6c428c5c22ce020645ded4180244df7a38dad1f26",
+  "trinity/demo.py": "a00c169e045a778c5292480c1ccbf144f668e13a10fb9aa0453f2b846bceb28b",
+  "trinity/hardware.py": "9c5761ed32c416268fa8c1f805a7102cdaed57383bb46012eb7a5ba446bab506",
+  "trinity/host.py": "3e4be15555a2845f341175608ccea3efc04fa84d3d1e061bb12409f0ed3107cd",
+  "trinity/lan.py": "635728ad5369379d145e69d2d4e9de8f31282d4ed57c3f49b1e7176d54a65c98",
+  "trinity/mcp.py": "b0c74a2fab7d5f6aa5896b47721c6d27908a01478db91cb016a43a9e96640603",
+  "trinity/network.py": "20ff0ac29874c565245c0c4ab5f9db52aa643120443a28cd3e6bcc2dd64f36cb",
+  "trinity/pairing.py": "2ecd5d2acb7fdff91932b3d277d144ff24ca49d6501e9e0725a756ad9ea51b62",
+  "trinity/relay.py": "840d060d7df40c098c584d7e1e5549a96dbfb54f9a796161084509aef5ef7a3c",
+  "trinity/store.py": "fbc71c4d54f62a9c6e426d28710dd2b6d55001e1a60c3ad10c3df749c8154429",
+  "trinity/web/app.js": "e51d115a496b2e0afaf3817bd761e8617461d0c813438b54519f817e49d2bb63",
+  "trinity/web/index.html": "f5c86d96a695bea7ee196ee20fc4bdf24183c83ccbc0cb9364a237d955cc62dd",
+  "trinity/web/style.css": "30cf4580eab9d857957915636c11ab10f010b98c8984ac0de20a0ce70fd3bfca",
+  "trinity/worker.py": "a733fdb946ab783b23888508e51c15be1ef5adcabe5a6ccf23cb63948813c3ca"
+ }
+}
